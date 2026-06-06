@@ -1,0 +1,49 @@
+# Caddy reverse proxy for self-hosted n8n.
+# Automatic Let's Encrypt SSL on the {$N8N_HOST} domain.
+#
+# Basic auth protects the editor UI while leaving the /webhook/ endpoints
+# open for third-party callbacks (Stripe, Calendly, etc.).
+#
+# Generate BASICAUTH_HASH with:
+#   docker run --rm caddy:2-alpine caddy hash-password --plaintext 'your-password'
+
+{$N8N_HOST} {
+    encode zstd gzip
+
+    # Open endpoints — third parties must reach these without auth
+    handle /webhook/* {
+        reverse_proxy n8n:5678
+    }
+    handle /webhook-test/* {
+        reverse_proxy n8n:5678
+    }
+    handle /healthz {
+        reverse_proxy n8n:5678
+    }
+
+    # Protected editor UI + REST API
+    handle {
+        basicauth {
+            {$BASICAUTH_USER} {$BASICAUTH_HASH}
+        }
+        reverse_proxy n8n:5678
+    }
+
+    # Security headers — hardening defaults
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        -Server
+    }
+
+    log {
+        output file /data/access.log {
+            roll_size 50mb
+            roll_keep 5
+        }
+        format json
+    }
+}

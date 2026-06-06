@@ -1,0 +1,25 @@
+# /etc/fail2ban/jail.local
+#
+# Layer 2 of the defense stack: host-level SSH brute-force protection.
+# After 3 failed login attempts within 10 minutes, the source IP is
+# banned for 24 hours.
+#
+# Install with:
+#   apt install -y fail2ban
+#   cp firewall/fail2ban-jail.local /etc/fail2ban/jail.local
+#   systemctl enable --now fail2ban
+#   fail2ban-client status sshd
+
+[DEFAULT]
+bantime  = 24h
+findtime = 10m
+maxretry = 3
+banaction = ufw
+
+[sshd]
+enabled  = true
+port     = ssh
+filter   = sshd
+logpath  = /var/log/auth.log
+maxretry = 3
+bantime  = 24h
